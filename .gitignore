@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+.venv1/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Test / build artifacts
+.pytest_cache/
+.mypy_cache/
+dist/
+build/
+
+# Corpora and experiment outputs are never committed (several GB, and the
+# text itself is redistributed only under each provider's terms).
+raw/
+reports/
+*.tar.gz
+*.jsonl.gz
+*.part

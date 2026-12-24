@@ -1,0 +1,13 @@
+# Tested with Python 3.11 on Windows.
+numpy==1.26.2
+# two-sample-binomial provides the `twosample` module (binomial-allocation
+# p-values). It is validated against the scipy version pinned below.
+scipy==1.11.4
+# two-sample-binomial imports pandas but does not declare it.
+pandas==2.1.4
+two-sample-binomial==0.0.4
+matplotlib==3.8.0
+# Chinese track (People's Daily): word segmentation, imported lazily.
+jieba==0.42.1
+# download_rmrb.py
+requests==2.31.0
