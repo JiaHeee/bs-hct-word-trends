@@ -19,32 +19,32 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bshct.paths import report_dir  # noqa: E402
 
 
-# (label, json path relative to <root>/reports, D1, D2, note)
+# (label, json path relative to <root>/reports, note)
 RUNS = [
-    ("COCA news 1880s vs 1890s",
-     "reports/experiments/news_1880s_vs_1890s_B300_mc3.json",
-     22, 19, "document-level; low token volume"),
-    ("COCA fiction 1880s vs 1890s (source cluster)",
-     "reports/experiments/fic_1880s_vs_1890s_B300_cluster_mc5.json",
-     4, 4, "cluster bootstrap over 4 novels per side"),
-    ("COCA fiction 1880s vs 1890s (document)",
-     "reports/experiments/fic_1880s_vs_1890s_B300_mc5.json",
-     47, 35, "chunk-level units; pseudo-replication present"),
+    ("COHA news 1880s vs 1890s",
+     "experiments/news_1880s_vs_1890s_B300_mc3.json",
+     "article-level; low token volume"),
+    ("COHA fiction 1880s vs 1890s (source novels)",
+     "experiments/fic_1880s_vs_1890s_B300_cluster.json",
+     "source-level bootstrap over 4 novels per side"),
+    ("COHA fiction 1880s vs 1890s (chunks)",
+     "experiments/fic_1880s_vs_1890s_B300.json",
+     "5,000-token chunks; pseudo-replication present"),
     ("Chronicling America 1880-83 vs 1890-93",
-     "reports/experiments-en-ca/ca_1880-1883_vs_1890-1893_B300.json",
-     15989, 15983, "document-level; prefix sample (early-year articles)"),
+     "experiments-en-ca/ca_1880-1883_vs_1890-1893_B300.json",
+     "article-level; two four-year samples"),
     ("Chronicling America (OCR fragments filtered)",
-     "reports/experiments-en-ca/ca-clean_1880-1883_vs_1890-1893_B300.json",
-     15882, 15877, "document-level; 1-2 char fragments removed"),
+     "experiments-en-ca/ca-clean_1880-1883_vs_1890-1893_B300.json",
+     "article-level; short fragments removed"),
     ("Chronicling America (clustered by newspaper)",
-     "reports/experiments-en-ca/ca_1880-1883_vs_1890-1893_B300_cluster.json",
-     497, 619, "cluster bootstrap over newspaper titles"),
+     "experiments-en-ca/ca_1880-1883_vs_1890-1893_B300_cluster.json",
+     "cluster bootstrap over newspaper titles"),
     ("People's Daily 1970s vs 1980s",
-     "reports/experiments-zh/rmrb_1970s_vs_1980s_B300.json",
-     45994, 46230, "document-level; jieba segmentation"),
+     "experiments-zh/rmrb_1970s_vs_1980s_B300.json",
+     "article-level; jieba segmentation"),
     ("People's Daily 1978-79 vs 1980-81",
-     "reports/experiments-zh/rmrb_1978s_vs_1980s_B300.json",
-     5641, 5536, "document-level; reform-boundary window"),
+     "experiments-zh/rmrb_1978-1979_vs_1980-1981_B300_window.json",
+     "article-level; reform-boundary window"),
 ]
 
 FIELDS = ["corpus_setting", "D_side1", "D_side2", "tokens_side1", "tokens_side2",
@@ -55,7 +55,7 @@ FIELDS = ["corpus_setting", "D_side1", "D_side2", "tokens_side1", "tokens_side2"
 
 def main() -> None:
     rows = []
-    for label, rel, d1, d2, note in RUNS:
+    for label, rel, note in RUNS:
         path = report_dir(rel)
         if not os.path.exists(path):
             print(f"[skip] missing {rel}")
@@ -72,7 +72,8 @@ def main() -> None:
         ratio = (n_hat_b / n0_b) if n0_b else float("nan")
         rows.append({
             "corpus_setting": label,
-            "D_side1": d1, "D_side2": d2,
+            "D_side1": meta.get("n_blocks_1", meta.get("docs_1")),
+            "D_side2": meta.get("n_blocks_2", meta.get("docs_2")),
             "tokens_side1": meta.get("tokens_1"),
             "tokens_side2": meta.get("tokens_2"),
             "vocab": meta.get("vocab_size"),
