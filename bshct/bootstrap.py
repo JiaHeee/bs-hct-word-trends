@@ -115,6 +115,7 @@ def run_survival(
             "tokens_1": mats.n_tokens_1,
             "tokens_2": mats.n_tokens_2,
             "min_count": mats.min_count,
+            "seed": int(seed),
             "resample_unit": "cluster" if blocks1 is not None else "document",
             "n_blocks_1": int(len(np.unique(blocks1))) if blocks1 is not None else mats.docs_1,
             "n_blocks_2": int(len(np.unique(blocks2))) if blocks2 is not None else mats.docs_2,

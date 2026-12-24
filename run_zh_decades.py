@@ -54,6 +54,7 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--B", type=int, default=300)
     ap.add_argument("--max-per-year", type=int, default=5000)
+    ap.add_argument("--null-type", choices=["split", "resample"], default="split")
     ap.add_argument("--no-plot", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--pairs", nargs="*", default=None,
@@ -89,6 +90,7 @@ def main() -> None:
         (l1, y1, s1), (l2, y2, s2) = a, b
         cfg = ExperimentConfig(genre="rmrb", period1=l1, period2=l2,
                                B=args.B, seed=100 + i,
+                               null_type=args.null_type,
                                min_count=MIN_COUNT, chunk_size=0)
         tag = cfg.tag()
         print(f"\n[{i + 1}/{len(pairs)}] {l1} vs {l2}  (tag={tag})", flush=True)
@@ -98,7 +100,7 @@ def main() -> None:
                               plot=not args.no_plot)
         n0 = out.null.n0_curve if out.null else []
         row = {
-            "pair": f"{l1}_vs_{l2}", "B": args.B,
+            "pair": f"{l1}_vs_{l2}", "B": args.B, "null_type": args.null_type,
             "docs_1": out.mats.docs_1, "docs_2": out.mats.docs_2,
             "tokens_1": out.mats.n_tokens_1, "tokens_2": out.mats.n_tokens_2,
             "vocab": len(out.mats.vocab),
@@ -117,7 +119,9 @@ def main() -> None:
               f"N_hat={row['N_hat']} N0_hat={row['N0_hat']} n_stop={row['n_stop']}",
               flush=True)
 
-    mpath = os.path.join(OUT_DIR, "zh-decades-manifest.json")
+    manifest_name = ("zh-decades-manifest.json" if args.null_type == "split"
+                     else "zh-decades-resample-manifest.json")
+    mpath = os.path.join(OUT_DIR, manifest_name)
     with open(mpath, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     print(f"\n[done] manifest={mpath}", flush=True)

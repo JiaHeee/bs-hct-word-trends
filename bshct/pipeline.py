@@ -16,7 +16,7 @@ import numpy as np
 from .bootstrap import SurvivalResult, run_survival
 from .counts import CountMatrices, build_count_matrices
 from .io import load_documents
-from .nulls import NullResult, fdp_plus, run_split_null, stopping_point
+from .nulls import NullResult, fdp_plus, run_resample_null, run_split_null, stopping_point
 from .preprocess import chunk_documents, source_blocks
 from .report import plot_survival, save_results
 
@@ -33,6 +33,7 @@ class ExperimentConfig:
     chunk_size: int = 5000          # 0 disables chunking
     seed: int = 0
     with_null: bool = True
+    null_type: str = "split"          # "split" | "resample"
     q: float = 0.1
     drop_proper_nouns: bool = False
     resample_unit: str = "document"  # "document" | "source" (cluster bootstrap)
@@ -45,6 +46,8 @@ class ExperimentConfig:
             t += "_noproper"
         if self.resample_unit == "source":
             t += "_cluster"
+        if self.with_null and self.null_type != "split":
+            t += f"_{self.null_type}"
         if self.tag_extra:
             t += self.tag_extra
         return t
@@ -123,9 +126,12 @@ def run_period_pair(
     fdp = None
     if cfg.with_null:
         if verbose:
-            print("[null] split construction (within-period halves) ...")
-        null = run_split_null(mats, B=cfg.B, gamma0=cfg.gamma0, seed=cfg.seed + 1000,
-                              blocks1=blocks1, blocks2=blocks2, verbose=verbose)
+            print(f"[null] {cfg.null_type} construction ...")
+        null_fn = {"split": run_split_null, "resample": run_resample_null}.get(cfg.null_type)
+        if null_fn is None:
+            raise ValueError(f"unknown null_type: {cfg.null_type!r}")
+        null = null_fn(mats, B=cfg.B, gamma0=cfg.gamma0, seed=cfg.seed + 1000,
+                       blocks1=blocks1, blocks2=blocks2, verbose=verbose)
         fdp = fdp_plus(res.curve, null.n0_curve)
         n_stop, rule = stopping_point(null.n0_curve, fdp, q=cfg.q)
         if verbose:
@@ -145,6 +151,7 @@ def run_period_pair(
             n0_curve=null.n0_curve if null else None,
             fdp=fdp,
             n_stop=n_stop,
+            null_label=f"{cfg.null_type} null",
             show=show,
             backend=None if show else "Agg",
         )

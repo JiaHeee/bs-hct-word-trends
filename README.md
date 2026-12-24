@@ -22,13 +22,17 @@ For each pair of periods the pipeline runs the following steps.
 2. **Initial selection.** Higher-criticism thresholding (Donoho and Jin, 2008)
    picks the words whose p-values are too small to be noise.
 3. **Bootstrap survival.** The selection is repeated on `B` bootstrap
-   resamples of the documents. $\hat{N}(n)$ counts the words selected in all of
-   the first $n$ resamples. Resampling can be done per document or per source
-   cluster (for example one cluster per newspaper title or per novel).
-4. **Within-period null.** Each period is split into two halves and the same
-   procedure is run on the two halves. $\hat{N}_0(n)$ is the larger of the two
-   null counts at step $n$. Any word that survives a null comparison is a
-   false discovery by construction.
+   resamples of the documents. $\hat{N}(n)$ counts the words selected in the
+   initial run and in all of the first $n$ resamples. Resampling can be done per
+   document or per source cluster (for example one cluster per newspaper title
+   or per novel).
+4. **Within-period null.** The default splits each period into two halves and
+   runs the same procedure on the two halves. The alternative `resample` null
+   draws two same-sized with-replacement samples from each period instead, so it
+   does not halve the number of independent units. Either construction uses two
+   null instances (one per period); $\hat{N}_0(n)$ is the larger of the two null
+   counts at step $n$. Any word that survives a null comparison is a false
+   discovery by construction.
 5. **Stopping rule.** The false-discovery proportion is estimated as
    $\mathrm{FDP}^{+}(n) = (1 + \hat{N}_0(n)) / \max\{\hat{N}(n), 1\}$.
    Rule A stops at the smallest $n$ with $\hat{N}_0(n) = 0$. If rule A is
@@ -63,7 +67,7 @@ and you are responsible for meeting them.
 |---|---|---|---|
 | Chinese | *People's Daily*, 1946-2025, from the Hugging Face dataset `Papersnake/people_daily_news` | `python download_rmrb.py --years 1970-2025` | `raw/data-zh/rmrb/<year>.jsonl.gz` |
 | American newspapers | [American Stories](https://huggingface.co/datasets/dell-research-harvard/AmericanStories), an article-level reconstruction of Chronicling America (CC BY 4.0) | `python extract_ca_articles.py --years 1880-1883 1890-1893 --per-year 4000` | `raw/data-en-ca/ca_<year>.jsonl` |
-| English COCA sample | COCA, which requires a licence from [English-Corpora.org](https://www.english-corpora.org/) | Supplied by the user | `raw/data/<genre>_<year>_<id>.txt` |
+| English COHA sample | COHA, which requires a licence from [English-Corpora.org](https://www.english-corpora.org/) | Supplied by the user | `raw/data/<genre>_<year>_<id>.txt` |
 
 Notes on the data.
 
@@ -74,7 +78,7 @@ Notes on the data.
   keeps a random sample of up to `--per-year` articles, so the multi-GB
   archives are never stored. Cite Dell et al. (2023) if you use the data.
   `download_ca_full.py` downloads complete yearly archives instead.
-- **COCA.** File names must follow `<genre>_<year>_<id>.txt`. The genre code
+- **COHA.** File names must follow `<genre>_<year>_<id>.txt`. The genre code
   is the leading lowercase string; the scripts use `fic`, `news`, `mag` and
   `nf`.
 
@@ -121,13 +125,13 @@ HF_ENDPOINT=https://hf-mirror.com python download_rmrb.py --years 1980 1990
 
 `python main.py list` prints the registered experiments and
 `python main.py run <track>` runs them. The `fic` and `news` tracks need the
-COCA sample, `ca` needs the extracted American Stories years and `zh` needs
+COHA sample, `ca` needs the extracted American Stories years and `zh` needs
 the People's Daily files.
 
 | Track | Runs | Comparison | Purpose |
 |---|---|---|---|
-| `fic` | `fic-doc`, `fic-cluster` | COCA fiction, 1880s vs 1890s | Main English track, with document-level and source-level resampling |
-| `news` | `news-doc` | COCA news, 1880s vs 1890s | Control with many documents but little text |
+| `fic` | `fic-doc`, `fic-cluster` | COHA fiction, 1880s vs 1890s | Main English track, with document-level and source-level resampling |
+| `news` | `news-doc` | COHA news, 1880s vs 1890s | Control with many documents but little text |
 | `ca` | `ca-doc`, `ca-clean`, `ca-cluster` | American newspapers, 1880-83 vs 1890-93 | Second genre, with and without OCR-fragment filtering, and clustered by newspaper title |
 | `zh` | `zh-decades`, `zh-window` | People's Daily, 1970s vs 1980s and 1978-79 vs 1980-81 | Chinese track |
 
@@ -136,6 +140,7 @@ python main.py run fic                  # one track
 python main.py run news ca zh           # several tracks
 python main.py run all                  # everything
 python main.py run fic --B 500 --seed 3 # override the bootstrap size and seed
+python main.py run fic --null-type resample # use the non-halving resample null
 ```
 
 Every entry point accepts `--no-plot` to write JSON only and `--show` to also
@@ -148,8 +153,10 @@ open the figure.
 | `bshct/` | The library: loading, tokenisation, count matrices, HC thresholding, bootstrap, null, stopping rules, reports |
 | `main.py` | Unified entry point and experiment registry |
 | `run_experiment.py`, `run_experiment_ca.py`, `run_experiment_zh.py` | Older single-experiment command lines for the three tracks |
-| `run_all_decades.py` | Runs every adjacent period pair in the COCA sample, with 10-year or 5-year windows |
+| `run_all_decades.py` | Runs every adjacent period pair in the COHA sample, with 10-year or 5-year windows |
 | `run_zh_decades.py` | Runs the adjacent People's Daily decade pairs from the 1980s onward |
+| `replot_from_json.py` | Replots a saved run without rerunning it, keeping figures tied to logged results |
+| `woty_example.py` | Builds a direction-labelled newly-emerging-word example from two adjacent runs |
 | `download_rmrb.py` | Downloads People's Daily files, with resume and a gzip integrity check |
 | `extract_ca_articles.py` | Samples articles from the American Stories yearly archives |
 | `download_ca_tarballs.py`, `download_ca_full.py`, `download_ca_prefix.py` | Alternative downloaders for the American Stories archives |
@@ -161,7 +168,7 @@ open the figure.
 
 Each run writes `<tag>.json` and, unless `--no-plot` is set, `<tag>.png`. The
 tag is `<genre>_<period1>_vs_<period2>_B<B>`, with the suffixes `_noproper`,
-`_cluster` and any custom suffix appended when they apply.
+`_cluster`, `_resample` and any custom suffix appended when they apply.
 
 The JSON file contains these fields.
 
@@ -175,6 +182,8 @@ The JSON file contains these fields.
 | `null.fdp_plus` | $\mathrm{FDP}^{+}(n)$ |
 | `null.n_stop`, `null.rule` | Stopping point and the rule that produced it |
 | `null.words_at_stop` | Words selected at the stopping point |
+| `null.records_at_stop` | For each stopping-point word: full-data p-value, counts in both periods, `more_frequent_in`, and a smoothed log2 frequency ratio |
+| `null.construction` | `split` or `resample` |
 
 The figure shows $\hat{N}(n)$, $\hat{N}_0(n)$ and $\mathrm{FDP}^{+}(n)$, with
 the stopping point marked.
@@ -187,7 +196,9 @@ All commands use the default of `B = 300` unless stated otherwise.
 |---|---|
 | Selection power across corpora | `python main.py run fic news ca zh` |
 | People's Daily decade pairs from the 1980s onward | `python run_zh_decades.py` |
-| Scan of every adjacent decade pair in the COCA sample | `python run_all_decades.py` |
+| Split-versus-resample null comparison | `python main.py run all --null-type resample --no-plot` |
+| Direction-labelled 1990s newly-emerging-word example | `python woty_example.py --previous <1970s/1980s resample JSON> --latest <1980s/1990s resample JSON>` |
+| Scan of every adjacent decade pair in the COHA sample | `python run_all_decades.py` |
 | Scan of every adjacent five-year pair | `python run_all_decades.py --window 5` |
 | Markdown summaries of the two scans | `python summarize_scans.py` and `python summarize_scans.py --window 5` |
 | Combined results table and corpus-adequacy table | `python summarize_results.py` and `python export_adequacy_table.py` |
@@ -201,19 +212,20 @@ figures.
   resampling units and a substantial amount of text in each. A news sample
   with 22 documents and 13k tokens selects no word, and four novels per decade
   cannot support an analysis at the level of novels.
-- **Large corpora give large, stable selected sets.** With 300 resamples the
-  method keeps 124 words in COCA fiction, 247 in the American newspaper
-  sample and between 4,968 and 9,032 across five adjacent People's Daily
-  decade pairs.
+- **Large corpora give large, stable selected sets.** At the stopping point the
+  method keeps 295 words in COHA fiction chunks and 668 in the OCR-filtered
+  American newspaper sample. The Chinese counts and the corresponding
+  false-discovery estimates are recorded in the result files and thesis tables.
 - **Digitised text needs a format audit.** On the newspaper sample the
-  unfiltered selection was dominated by OCR fragments that differed between
-  the two periods. After the fragments were removed the selected words
-  matched documented events.
+  unfiltered stopping-point list contained 56 two-character OCR fragments out
+  of 752 words. After fragment filtering this fell to 7 of 668, and the
+  selected words matched documented events.
 
 ## Limitations
 
-- The null is built by splitting each period in half. The resample-based null
-  is not implemented.
+- The default split null halves the number of independent units on each side.
+  The `--null-type resample` alternative avoids that halving; stopping points
+  can differ between the two constructions.
 - The stopping rule and the selected set depend on the random seed. Report
   several seeds before treating a single count as final.
 - Chinese text is segmented with a `jieba` dictionary trained on present-day

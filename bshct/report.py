@@ -21,6 +21,35 @@ def top_stable_words(res: SurvivalResult, mats: CountMatrices, k: int = 20):
     return [(mats.vocab[j], float(pvals[j])) for j in order[:k]]
 
 
+def word_records(words: Sequence[str], res: SurvivalResult, mats: CountMatrices) -> list[dict]:
+    """Attach counts, direction and a smoothed log2 frequency ratio to words.
+
+    The ratio is period 2 versus period 1, with a 0.5 pseudo-count per
+    vocabulary item. Positive values therefore mean more frequent in period 2.
+    P-values come from the full-data run used to order the reported list.
+    """
+    c1 = np.asarray(mats.D1.sum(axis=0)).ravel()
+    c2 = np.asarray(mats.D2.sum(axis=0)).ravel()
+    vocab_size = len(mats.vocab)
+    denom1 = mats.n_tokens_1 + 0.5 * vocab_size
+    denom2 = mats.n_tokens_2 + 0.5 * vocab_size
+    pvals = res.initial["pvals"]
+    records = []
+    for word in words:
+        j = mats.word_index[word]
+        log2_ratio = float(np.log2(((c2[j] + 0.5) / denom2) /
+                                   ((c1[j] + 0.5) / denom1)))
+        records.append({
+            "word": word,
+            "p": float(pvals[j]),
+            "count_period1": int(c1[j]),
+            "count_period2": int(c2[j]),
+            "more_frequent_in": "period2" if log2_ratio > 0 else "period1",
+            "log2_ratio_period2_vs_period1": log2_ratio,
+        })
+    return records
+
+
 def save_results(
     res: SurvivalResult,
     mats: CountMatrices,
@@ -56,6 +85,7 @@ def save_results(
         pvals = res.initial["pvals"]
         stop_words_sorted = sorted(stop_words, key=lambda w: pvals[mats.word_index[w]])
         payload["null"] = {
+            "construction": null.kind,
             "n0_curve": null.n0_curve,
             "null_curves": null.curves,
             "fdp_plus": [float(x) for x in fdp],
@@ -64,6 +94,7 @@ def save_results(
             "q": q,
             "n_stable_at_stop": len(stop_words),
             "words_at_stop": stop_words_sorted,
+            "records_at_stop": word_records(stop_words_sorted, res, mats),
             "words_at_stop_top20": stop_words_sorted[:20],
             "words_at_stop_bottom5": stop_words_sorted[-5:],
         }
@@ -80,6 +111,7 @@ def plot_survival(
     n0_curve: Sequence[int] | None = None,
     fdp: Sequence[float] | None = None,
     n_stop: int | None = None,
+    null_label: str = "split null",
     show: bool = False,
     backend: str | None = "Agg",
 ) -> str:
@@ -100,7 +132,7 @@ def plot_survival(
     ax.plot(n, res.curve, color="#c0392b", lw=2, label=r"$\hat N(n)$ (test)")
     if n0_curve is not None:
         ax.plot(n, np.asarray(n0_curve), color="#2c3e50", lw=1.6, ls="--",
-                label=r"$\hat N_0(n)$ (split null, max)")
+                label=rf"$\hat N_0(n)$ ({null_label}, max)")
     ax.plot(n[1:], res.selections, color="#7f8c8d", lw=1, alpha=0.5,
             label=r"$|S_n|$ (per resample)")
     if n_stop is not None:

@@ -159,10 +159,10 @@ def _loaders():
 
 
 def run_one(spec: RunSpec, B: int, seed: int, plot: bool, show: bool,
-            max_per_year: int | None = None) -> None:
+            max_per_year: int | None = None, null_type: str = "split") -> None:
     print("=" * 72)
     print(f"[{spec.run_id}] {spec.desc}")
-    cfg = ExperimentConfig(B=B, seed=seed, **spec.cfg)
+    cfg = ExperimentConfig(B=B, seed=seed, null_type=null_type, **spec.cfg)
 
     docs_pair = None
     data_dir = DIR_COCA  # default; overridden by pre-loaded corpora below
@@ -225,6 +225,8 @@ def main() -> None:
     ap.add_argument("--max-per-year", type=int, default=None,
                     help="cap per-year articles for ca/zh tracks "
                          "(None = registry default; small values give a quick trial run)")
+    ap.add_argument("--null-type", choices=["split", "resample"], default="split",
+                    help="within-period null construction (default: split)")
     plot_grp = ap.add_mutually_exclusive_group()
     plot_grp.add_argument("--plot", dest="plot", action="store_true", default=True,
                           help="save figures (default)")
@@ -245,9 +247,13 @@ def main() -> None:
             print(f"[skip] unknown track '{name}' (try: list)")
             continue
         for i, spec in enumerate(REGISTRY[name]):
-            run_one(spec, B=args.B, seed=args.seed + 10 * i,
+            # The two zh runs must share the same per-decade sampling seeds
+            # (100, 101, ...) so the 1980s sample is identical across pairs.
+            seed = args.seed if name == "zh" else args.seed + 10 * i
+            run_one(spec, B=args.B, seed=seed,
                     plot=args.plot, show=args.show,
-                    max_per_year=args.max_per_year)
+                    max_per_year=args.max_per_year,
+                    null_type=args.null_type)
 
 
 if __name__ == "__main__":
